@@ -31,7 +31,7 @@ header p{margin:.5em 0 0;max-width:68ch;opacity:.92}
 </style>
 <header class="band"><div class="wrap">
 <h1>Molde para doblar resistencias en tira</h1>
-<p>Para una tira de 50: la pisas, cortas las dos cintas con tijera a lo largo de la orilla, bajas la tapadera y las 50 resistencias salen dobladas a la medida de la placa, con las patas rectas. Elige el valor y descarga los STL para la Bambu A1; cada pieza sale con su etiqueta.</p>
+<p>Para una tira de 50: apoyas la tapadera sobre la tira (sin apretar, así las resistencias no se mueven), cortas las dos cintas con tijera a lo largo de la orilla y aprietas. Las 50 salen dobladas a la medida de la placa, con las patas rectas. Elige el valor y descarga los STL para la Bambu A1.</p>
 </div></header>
 
 <style>
@@ -170,6 +170,7 @@ function derive(p){
  const r={pc:0.3,ch:0.3,rc:0.6,hh:9,blade:2.0};
  r.B=p.design==='B';
  r.cut=!r.B&&p.method==='cut';
+ if(r.cut)r.rc=1.5;                      // boca de la ranura más abierta: dobla con menos fuerza
  r.wp=p.S/2-p.d/2;
  r.ws=p.S/2+p.d/2+p.clr;
  const ext=Math.min(1.0,2*(r.wp-r.pc-r.ch-0.15)-p.L);
@@ -180,41 +181,43 @@ function derive(p){
  if(r.cut){r.legV=p.leg;r.H=p.leg+0.5-p.d/2;r.xc=r.wp+p.leg-r.blade;r.held=p.leg}
  else{r.legV=p.T/2-r.wp;r.H=Math.max(4,r.legV-p.free);r.held=Math.min(r.H,r.legV)}
  r.zf=-(r.H+p.d);
- r.zb=r.zf-r.cd-3;
+ r.zt=r.zf+p.d+0.1;
+ // guías en las puntas de la tapadera: entran a la ranura antes de tocar las resistencias
+ r.pilL=5;r.pilW=r.ws-0.15;r.pilDrop=5;r.zpk=r.zt-r.pilDrop-1.2;
+ r.zb=r.cut?Math.min(r.zf-r.cd-3,r.zpk-2.5):r.zf-r.cd-3;
  r.rx=p.T/2+p.tw+1.5;
  r.rh=(!r.cut&&p.rails)?2:0;
  r.bw=r.cut?r.xc:r.rx+3;
- r.zt=r.zf+p.d+0.1;
  r.tapeBot=r.zf+p.d/2+r.legV;
  r.tapeTop=r.tapeBot+p.tw;
  r.zh=r.cut?5:Math.max(r.tapeTop+5,8);
  r.hw=Math.max(r.wp+7,12);
  r.top=r.zh+r.hh;
- r.endZ=r.cut?5:3;
+ r.endZ=r.cut?r.pilL+2:3;
+ r.hold=p.d-r.zt;                        // la tapadera apoyada sobre las resistencias, sin doblar
  r.Ly=(p.N-1)*p.pitch+p.D+2*r.endZ;
  r.gap=r.wp-p.L/2;
  r.Sout=2*r.wp+p.d;
- r.ok=r.land>0.05&&r.wp>1&&r.Lc2+r.ch<r.ws-0.3&&(!r.cut||(p.leg<=r.Lmax+0.01&&r.xc>r.ws+3));
+ r.ok=r.land>0.05&&r.wp>1&&r.Lc2+r.ch<r.ws-0.3&&(!r.cut||(p.leg<=r.Lmax+0.01&&r.xc>r.ws+r.rc+3));
  // diseño B: yunque + tapa en U
  r.t=3.0;r.ce=0.8;r.ow=r.ws+r.t;
  r.zfoot=-(r.legV+p.tw+3);r.zbB=r.zfoot-4;r.fw=Math.max(20,r.ow+8);
  r.topB=p.d+r.cd+3.5;
- // pisador (solo en modo corte)
- r.pT=6;r.pc2=(p.L+0.8)/2;r.pcd=p.D/2-p.d/2+0.5;r.pch=Math.max(0.3,Math.min(1.2,r.pcd-0.2));
  return r;
 }
-function baseProfile(p,r){
+function baseProfile(p,r,end){
  const R=[[r.bw,r.zb]];
  if(r.rh)R.push([r.bw,r.rh],[r.rx,r.rh],[r.rx,0]);else R.push([r.bw,0]);
- R.push([r.ws+r.rc,0],[r.ws,-r.rc],[r.ws,r.zf],[r.Lc2+r.ch,r.zf],[r.Lc2,r.zf-r.ch],[r.Lc2,r.zf-r.cd]);
+ if(end)R.push([r.ws+r.rc,0],[r.ws,-r.rc],[r.ws,r.zpk]);   // bolsa para la guía de la tapadera
+ else R.push([r.ws+r.rc,0],[r.ws,-r.rc],[r.ws,r.zf],[r.Lc2+r.ch,r.zf],[r.Lc2,r.zf-r.ch],[r.Lc2,r.zf-r.cd]);
  return R.concat(R.slice().reverse().map(([x,z])=>[-x,z]));
 }
 function punchProfile(p,r){
  const R=[[r.Lc2,r.zt+r.cd],[r.Lc2,r.zt+r.ch],[r.Lc2+r.ch,r.zt],[r.wp-r.pc,r.zt],[r.wp,r.zt+r.pc],[r.wp,r.zh],[r.hw,r.zh],[r.hw,r.top-2],[r.hw-2,r.top]];
  return R.concat(R.slice().reverse().map(([x,z])=>[-x,z]));
 }
-function pisProfile(p,r){
- const z0=p.d,R=[[r.pc2,z0+r.pcd],[r.pc2,z0+r.pch],[r.pc2+r.pch,z0],[r.xc,z0],[r.xc,z0+r.pT]];
+function pilotProfile(p,r){
+ const zp=r.zt-r.pilDrop,R=[[r.pilW-1,zp],[r.pilW,zp+1],[r.pilW,r.zh],[r.hw,r.zh],[r.hw,r.top-2],[r.hw-2,r.top]];
  return R.concat(R.slice().reverse().map(([x,z])=>[-x,z]));
 }
 function anvilProfile(p,r){
@@ -245,11 +248,11 @@ function earcut(P){
  if(idx.length===3)T.push(idx.slice());
  return T;
 }
-function extrude(P,Ly){
+function extrude(P,Ly,y0=0){
  if(area(P)<0)P=P.slice().reverse();
  const v=(i,y)=>[P[i][0],y,P[i][1]],t=[],n=P.length;
- for(const[a,b,c]of earcut(P)){t.push([v(a,0),v(b,0),v(c,0)]);t.push([v(a,Ly),v(c,Ly),v(b,Ly)])}
- for(let i=0;i<n;i++){const j=(i+1)%n;t.push([v(i,0),v(i,Ly),v(j,Ly)]);t.push([v(i,0),v(j,Ly),v(j,0)])}
+ for(const[a,b,c]of earcut(P)){t.push([v(a,y0),v(b,y0),v(c,y0)]);t.push([v(a,Ly),v(c,Ly),v(b,Ly)])}
+ for(let i=0;i<n;i++){const j=(i+1)%n;t.push([v(i,y0),v(i,Ly),v(j,Ly)]);t.push([v(i,y0),v(j,Ly),v(j,y0)])}
  return t;
 }
 function box(t,x0,x1,y0,y1,z0,z1){
@@ -275,15 +278,18 @@ function asm(p,r){
   const punch=extrude(capProfile(p,r),r.Ly).concat(textTris(p.label,Math.min(9,r.topB-2+r.H-2),4,r.Ly-4,sideMap(r.ow,(r.topB-2-r.H)/2)));
   return{base,punch};
  }
- const punch=extrude(punchProfile(p,r),r.Ly).concat(textTris(p.label,r.top-2-r.zh-1.4,4,r.Ly-4,sideMap(r.hw,(r.zh+r.top-2)/2)));
+ const lbl=textTris(p.label,r.top-2-r.zh-1.4,4,r.Ly-4,sideMap(r.hw,(r.zh+r.top-2)/2));
  if(r.cut){
+  // tramos de las puntas: guía en la tapadera y bolsa en la base (se traslapan 0.05 mm para que se unan)
+  const e=r.pilL,o=0.05,L=r.Ly;
+  const punch=extrude(pilotProfile(p,r),e+o,0).concat(extrude(punchProfile(p,r),L-e+o,e-o),extrude(pilotProfile(p,r),L,L-e-o),lbl);
   // los costados de la base guían la tijera: la etiqueta va vertical en la cara del extremo
-  const xm=(r.ws+r.xc)/2;
-  const base=extrude(baseProfile(p,r),r.Ly).concat(textTris(shortLbl(p.label),r.xc-r.ws-2,r.zb+1.5,-1.5,(u,v,w)=>[xm-v,-w,u]));
-  const pis=extrude(pisProfile(p,r),r.Ly),kx=r.ws-0.3,z0=p.d;
-  box(pis,-kx,kx,1,4,z0-3.5,z0+r.pcd);box(pis,-kx,kx,r.Ly-4,r.Ly-1,z0-3.5,z0+r.pcd);
-  return{base,punch,pis};
+  const xm=(r.ws+r.rc+r.xc)/2;
+  const base=extrude(baseProfile(p,r,true),e+0.5+o,0).concat(extrude(baseProfile(p,r),L-e-0.5+o,e+0.5-o),extrude(baseProfile(p,r,true),L,L-e-0.5-o),
+   textTris(shortLbl(p.label),r.xc-r.ws-r.rc-2,r.zb+1.5,-1.5,(u,v,w)=>[xm-v,-w,u]));
+  return{base,punch};
  }
+ const punch=extrude(punchProfile(p,r),r.Ly).concat(lbl);
  const base=extrude(baseProfile(p,r),r.Ly).concat(textTris(p.label,Math.min(9,r.rh-r.zb-4),4,r.Ly-4,sideMap(r.bw,(r.zb+r.rh)/2)));
  return{base,punch};
 }
@@ -291,14 +297,11 @@ const zBot=(p,r)=>r.B?r.zbB:r.zb, zTop=(p,r)=>r.B?r.topB:r.top;
 function dims(p,r){
  const[a,b]=prof(p,r),v=x=>Math.abs(area(x))*r.Ly/1000;
  if(r.B)return{bw:2*r.fw,bh:-r.zbB,pw:2*r.ow,ph:r.topB+r.H,vb:v(a),vp:v(b),vs:0};
- const m={bw:2*r.bw,bh:r.rh-r.zb,pw:2*r.hw,ph:r.top-r.zt,vb:v(a),vp:v(b),vs:0};
- if(r.cut){m.sw=2*r.xc;m.sh=r.pT+3.5;m.vs=v(pisProfile(p,r))}
- return m;
+ return{bw:2*r.bw,bh:r.rh-r.zb,pw:2*r.hw,ph:r.top-r.zt+(r.cut?r.pilDrop:0),vb:v(a),vp:v(b),vs:0};
 }
 const mapT=(T,f)=>T.map(tr=>tr.map(f));
 function partsForPrint(p,r){
  const a=asm(p,r),zb=zBot(p,r),tp=zTop(p,r),o={base:mapT(a.base,([x,y,z])=>[x,y,z-zb]),punch:mapT(a.punch,([x,y,z])=>[-x,y,tp-z])};
- if(a.pis){const pt=p.d+r.pT;o.pis=mapT(a.pis,([x,y,z])=>[-x,y,pt-z])}
  return o;
 }
 function stl(tris,name){
@@ -333,9 +336,9 @@ function readme(p,r,size){
  const f=x=>x.toFixed(2),m=dims(p,r),B=r.B,C=r.cut,N='\r\n';
  const head=`MOLDE PARA DOBLAR RESISTENCIAS EN TIRA${N}Diseno: ${B?'B - yunque y tapa en U':'A - ranura (base + punzon)'}${C?' - cinta cortada con tijera':' - cinta jalada'}${N}Etiqueta: ${normTxt(p.label)}${N}Valor: ${fmtOhm(p.ohm)} ohm - ${p.mat==='m'?'pelicula metalica':'carbon'} - ${size}${N}Cuerpo max: ${p.L} x ${p.D} mm, pata ${p.d} mm${N}Separacion entre patas S: ${p.S} mm (resultado ${f(r.Sout)} mm)${N}Cintas: ${p.T} mm entre cintas, ${p.tw} mm de ancho, paso ${p.pitch} mm${N}Resistencias por tanda: ${p.N}   Largo del molde: ${f(r.Ly)} mm   Holgura: ${p.clr} mm${N}`;
  const leg=C?`Pata final (desde el doblez): aprox. ${f(p.leg)} mm${N}`:`Pata sujetada: ${f(r.held)} de ${f(r.legV)} mm (libre antes de la cinta: ${f(r.legV-r.held)} mm)${N}`;
- const parts=`${N}${B?'YUNQUE':'BASE'}: ${f(m.bw)} x ${f(r.Ly)} x ${f(m.bh)} mm. ${B?'Imprimir parado sobre su pie':'Imprimir plana'}, sin soportes.${N}TAPADERA: ${f(m.pw)} x ${f(r.Ly)} x ${f(m.ph)} mm. Imprimir boca abajo, sin soportes.${N}`+(C?`PISADOR: ${f(m.sw)} x ${f(r.Ly)} x ${f(m.sh)} mm. Imprimir con la cara lisa sobre la cama (topes hacia arriba), sin soportes.${N}`:'')+
+ const parts=`${N}${B?'YUNQUE':'BASE'}: ${f(m.bw)} x ${f(r.Ly)} x ${f(m.bh)} mm. ${B?'Imprimir parado sobre su pie':'Imprimir plana'}, sin soportes.${N}TAPADERA: ${f(m.pw)} x ${f(r.Ly)} x ${f(m.ph)} mm. Imprimir boca abajo, sin soportes.${N}`+
   (r.Ly>250?`Mide mas de 25 cm: en Bambu Studio gira cada pieza 45 grados para que quepa en diagonal en la A1.${N}`:'')+`PLA o PETG, capa 0.2 mm, 4 paredes, 15-25 % relleno.${N}${N}`;
- const use=C?`USO:${N}1. Tira sobre la base, cuerpos sobre la ranura, las dos cintas por fuera a la misma distancia de cada orilla.${N}2. Pisador encima (sus topes entran en la ranura por los extremos). Apretarlo.${N}3. Cortar con tijera a lo largo de cada orilla, con la hoja de abajo pegada a la pared de la base.${N}   Las cintas se van con la punta de las patas. No se jala nada.${N}4. Quitar el pisador. Meter la tapadera y bajarla hasta el fondo.${N}5. Levantar la tapadera e inclinar la base: las resistencias salen por el extremo de la ranura.${N}`
+ const use=C?`USO (2 piezas, sin pisador):${N}1. Tira de 50 sobre la base: cuerpos sobre la ranura, las dos cintas a la misma distancia de cada orilla.${N}2. Bajar la tapadera hasta que sus guias de las puntas entren en la ranura y quede APOYADA sobre las${N}   resistencias. No apretar: asi las sostiene en su lugar sin doblarlas.${N}3. Con una mano sobre la tapadera, cortar con tijera a lo largo de cada orilla, con la hoja de abajo${N}   pegada a la pared de la base. Las cintas se van con la punta de las patas. No se jala nada.${N}4. Apretar la tapadera hasta el fondo, empezando por una punta y avanzando hacia la otra.${N}5. Levantar la tapadera, voltear la base y dar un golpecito: salen las resistencias con las patas rectas.${N}`
   :B?`USO: tira sobre el yunque con los cuerpos en la ranura de arriba. Bajar la tapa en U hasta el fondo${N}y apretar firme. Las patas quedan atrapadas entre yunque y tapa; las cintas cuelgan debajo.${N}Con la tapa presionada, pelar las cintas. OJO: al jalar la cinta las puntas se pueden doblar.${N}`
   :`USO: tira centrada sobre la ranura, bajar la tapadera hasta el fondo. Con la tapadera presionada,${N}pelar las cintas. OJO: al jalar la cinta las puntas se pueden doblar; el modo de corte con tijera lo evita.${N}`;
  return head+leg+parts+use;
@@ -344,9 +347,9 @@ function readme(p,r,size){
 {
 const $=id=>document.getElementById(id);
 const ids=['L','D','d','S','T','tw','pitch','N','free','leg','clr'];
-const DEF={design:'A',method:'cut',val:'560',otro:220,mat:'c',preset:'n14',L:6.8,D:2.6,d:0.6,S:10.16,T:52.4,tw:6,pitch:5.08,N:50,free:1.5,leg:18,clr:0.2,rails:true,label:'',lblEdited:false};
+const DEF={design:'A',method:'cut',val:'560',otro:220,mat:'c',preset:'n14',L:6.8,D:2.6,d:0.6,S:10.16,T:52.4,tw:6,pitch:5.08,N:50,free:1.5,leg:18,clr:0.25,rails:true,label:'',lblEdited:false};
 let st=Object.assign({},DEF),view='C';
-try{const s=JSON.parse(localStorage.getItem('moldeRes3')||'null');if(s)Object.assign(st,s)}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('moldeRes4')||'null');if(s)Object.assign(st,s)}catch(e){}
 $('preset').innerHTML=SIZES.map(q=>`<option value="${q.id}">${q.name}</option>`).join('');
 $('refT').innerHTML=REF.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]} mm</td><td class="n">${r[2]} mm</td><td class="n">${r[3]} mm</td><td class="n">${r[4]} mm</td></tr>`).join('');
 const ohm=()=>st.val==='otro'?Math.max(1,+st.otro||1):+st.val;
@@ -358,7 +361,7 @@ function fill(){
  for(const k of ids){if(k==='S'||k==='T')ensureOpt($(k),st[k]);else $(k).value=st[k]}
  const c=isCut();
  $('method').value=st.design==='B'?'peel':st.method;$('method').disabled=st.design==='B';
- $('mnote').textContent=st.design==='B'?'El diseño B solo funciona jalando la cinta (las puntas se pueden doblar). Para cortar con tijera usa el diseño A.':c?'Recomendado: la tira se corta con tijera antes de doblar. No se jala nada y las patas quedan rectas y del mismo largo.':'Así era antes: al jalar la cinta las puntas se pueden doblar y la primera resistencia se puede salir.';
+ $('mnote').textContent=st.design==='B'?'El diseño B solo funciona jalando la cinta (las puntas se pueden doblar). Para cortar con tijera usa el diseño A.':c?'Recomendado: la tapadera, apoyada sin apretar, sostiene las resistencias mientras cortas las cintas con tijera; después aprietas y se doblan. Nunca quedan sueltas y no se jala nada.':'Así era antes: al jalar la cinta las puntas se pueden doblar y la primera resistencia se puede salir.';
  $('legW').hidden=!c;$('freeW').hidden=c;$('railsW').hidden=c||st.design==='B';
  $('fnote').textContent=c?'Largo de pata: desde el doblez hasta la punta, ya cortada. Con cinta de '+st.T+' mm el máximo es '+derive(Object.assign({},st)).Lmax.toFixed(1)+' mm.':'Pata libre: lo que queda de pata fuera del molde antes de la cinta. Lo demás queda sujetado.';
  $('dA').setAttribute('aria-pressed',st.design!=='B');$('dB').setAttribute('aria-pressed',st.design==='B');
@@ -366,13 +369,13 @@ function fill(){
  if(!st.lblEdited)st.label=autoLabel();$('lbl').value=st.label;
  $('pnote').textContent=(SIZES.find(q=>q.id===st.preset)||SIZES[3]).note;
 }
-function save2(){try{localStorage.setItem('moldeRes3',JSON.stringify(st))}catch(e){}}
+function save2(){try{localStorage.setItem('moldeRes4',JSON.stringify(st))}catch(e){}}
 function read(){for(const k of ids){const v=parseFloat($(k).value);if(isFinite(v))st[k]=v}st.N=Math.max(2,Math.round(st.N));st.rails=$('rails').checked;st.otro=+$('otro').value||st.otro;save2()}
 const setD=d=>{st.design=d;if(d==='A'&&st.method==='cut')view='C';save2();fill();update()};
 $('dA').onclick=()=>setD('A');$('dB').onclick=()=>setD('B');
 $('method').addEventListener('change',()=>{st.method=$('method').value;view=st.method==='cut'?'C':'A';save2();fill();update()});
 const STEPS={
-cut:[['Imprime las tres piezas','Base plana; tapadera boca abajo (agarradera en la cama); pisador con la cara lisa en la cama. Sin soportes. Si mide más de 25 cm, gíralas 45° en Bambu Studio.'],['Pon la tira de 50','Cuerpos sobre la ranura y las dos cintas por fuera, a la misma distancia de cada orilla de la base.'],['Pisa y corta','Pon el pisador encima (sus topes entran en la ranura por los extremos) y apriétalo. Corta con tijera a lo largo de cada orilla, con la hoja de abajo pegada a la pared de la base. Las cintas se van con la punta de las patas: no se jala nada.'],['Dobla','Quita el pisador, mete la tapadera y bájala parejo hasta el fondo. Las patas se doblan a la separación S y quedan metidas en la ranura.'],['Saca las resistencias','Levanta la tapadera e inclina la base: las resistencias salen solas por el extremo de la ranura, con las patas rectas.']],
+cut:[['Imprime las dos piezas','Base plana y tapadera boca abajo (agarradera en la cama). Sin soportes. Si miden más de 25 cm, gíralas 45° en Bambu Studio.'],['Pon la tira de 50','Cuerpos sobre la ranura y las dos cintas a la misma distancia de cada orilla de la base.'],['Apoya la tapadera','Bájala hasta que las guías de las puntas entren en la ranura y quede apoyada sobre las resistencias. No aprietes: así las sostiene en su lugar sin doblarlas.'],['Corta las cintas','Con una mano sobre la tapadera, corta con tijera a lo largo de cada orilla, con la hoja de abajo pegada a la pared de la base. Las cintas se van con la punta de las patas.'],['Aprieta y saca','Aprieta la tapadera hasta el fondo empezando por una punta. Levántala, voltea la base y dale un golpecito: salen las 50 con las patas rectas.']],
 A:[['Imprime las dos piezas','La base va plana; la tapadera boca abajo (agarradera sobre la cama). Sin soportes. PLA o PETG, 4 paredes.'],['Pon la tira','Cuerpos centrados sobre la ranura y cintas entre los rieles. El paso de la tira no importa: la ranura es corrida.'],['Baja la tapadera','Empuja parejo hasta el fondo. Las patas se doblan alrededor de la punta de la tapadera y quedan metidas en la ranura casi enteras.'],['Arranca las cintas','Con la tapadera presionada, pela las cintas. Ojo: si la jalas a lo largo de la tira, arrastra las puntas y las dobla.'],['Saca las resistencias','Levanta la tapadera y desliza las resistencias por el extremo de la ranura.']],
 B:[['Imprime las dos piezas','El yunque va parado sobre su pie; la tapa en U boca abajo. Sin soportes. PLA o PETG, 4 paredes.'],['Pon la tira','Cuerpos dentro de la canal de arriba del yunque; las patas quedan volando a los lados. La canal es corrida, el paso no importa.'],['Baja la tapa en U','Empuja parejo hasta el fondo y aprieta firme: las paredes doblan las patas hacia abajo y el techo aplana el tramo entre el cuerpo y el doblez.'],['Arranca las cintas','Las cintas cuelgan debajo de la tapa. Con la tapa presionada, pélalas. Ojo: si la jalas a lo largo de la tira, arrastra las puntas y las dobla.'],['Saca las resistencias','Sube la tapa y desliza las resistencias por el extremo del yunque.']]};
 function steps(){$('steps').innerHTML=STEPS[st.design==='B'?'B':isCut()?'cut':'A'].map(x=>`<li><b>${x[0]}</b>${x[1]}</li>`).join('')}
@@ -394,7 +397,6 @@ const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2);
 function stats(){
  const m=dims(P,R),B=R.B,C=R.cut,g=(m.vb+m.vp+m.vs)*1.24*0.45;
  const S=[[f2(R.Sout)+' mm','separación final de patas'],C?['≈ '+f1(P.leg)+' mm','pata recta, ya cortada']:[f1(R.held)+' / '+f1(R.legV)+' mm','pata sujetada'],[f1(R.Ly/10)+' cm','largo del molde ('+P.N+' resistencias)'],[f1(m.bw)+' × '+f1(m.bh),(B?'yunque':'base')+' ancho × alto (mm)'],[f1(m.pw)+' × '+f1(m.ph),'tapadera ancho × alto (mm)']];
- if(C)S.push([f1(m.sw)+' × '+f1(m.sh),'pisador ancho × alto (mm)']);
  S.push(['≈ '+Math.round(g)+' g','PLA aprox. (4 paredes, 20 %)']);
  $('stats').innerHTML=S.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
  const a=[];
@@ -412,7 +414,7 @@ function stats(){
  if(!a.length)a.push(['ok','Todo cabe. Imprime primero la pieza de prueba de 5 para confirmar la holgura y el corte.']);
  $('alerts').innerHTML=a.map(x=>`<p class="${x[0]}">${x[1]}</p>`).join('');
  const ok=R.ok&&R.Ly<=diag;$('dl').disabled=!ok;$('dl').style.opacity=ok?1:.5;
- $('dl').textContent='Descargar STL ('+(B?'yunque + tapadera':C?'base + tapadera + pisador':'base + tapadera')+', .zip)';
+ $('dl').textContent='Descargar STL ('+(B?'yunque + tapadera':'base + tapadera')+', .zip)';
 }
 
 const sv=$('sec');
@@ -422,8 +424,8 @@ function draw2(){
  const B=R.B,C=R.cut,[pb,pp]=prof(P,R),zmin=zBot(P,R),ztop=zTop(P,R),vw=(view==='C'&&!C)?'A':view;
  const flatFull=vw==='C'||(vw==='A'&&!C),cutEnd=C?R.xc+R.blade:0;
  const xm=Math.max(B?R.fw:R.bw,flatFull?P.T/2+P.tw:0);
- const narrow=W<520,lab=narrow?0:130,off=vw==='A'?R.H+8:0;
- const zTopView=vw==='C'?P.d+R.pT+6:ztop+off;
+ const narrow=W<520,lab=narrow?0:130,off=C&&vw!=='B'?R.hold:vw==='A'?R.H+8:0;
+ const zTopView=ztop+off;
  const x0=-xm-2,x1=xm+2,z0=zmin-3,z1=zTopView+3;
  const s=Math.min((W-lab-24)/(x1-x0),(H-70)/(z1-z0));
  const ox=12+((W-lab-24)-(x1-x0)*s)/2,oy=56+((H-70)-(z1-z0)*s)/2;
@@ -439,22 +441,21 @@ function draw2(){
  const lt=`font-size:13px;fill:var(--ink);font-weight:600`,mt=`font-size:12px;fill:var(--mute)`;
  const hold=vw==='B'?(B?[0,-R.H,R.ow+1.5]:[0,R.zf,R.ws+1.5]):null;
  const L=[[B?R.fw:R.bw,zmin+2,B?'Yunque':'Base']];
- if(vw==='C')L.push([R.xc,P.d+R.pT/2,'Pisador']);else L.push(B?[R.ow,R.topB-3+off,'Tapadera en U']:[R.hw,R.zh+R.hh/2+off,'Tapadera']);
+ L.push(B?[R.ow,R.topB-3+off,'Tapadera en U']:[R.hw,R.zh+R.hh/2+off,C&&vw!=='B'?'Tapadera apoyada':'Tapadera']);
  if(tapes.length)L.push([vw==='B'?xl:P.T/2+P.tw,tapeZ,'Cinta']);
  if(hold)L.push([hold[2],(hold[0]+hold[1])/2,C?'Pata recta':'Pata sujetada']);
  const labels=narrow?'':L.map(([x,z,t])=>{const ty=Y(z);return`<line x1="${X(x)+3}" y1="${ty}" x2="${W-lab+4}" y2="${ty}" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3"/><text x="${W-lab+10}" y="${ty+4}" style="${lt}">${t}</text>`}).join('');
  let dim='',shapes=`<path d="${path(pb)}" fill="var(--base)"/>`;
- if(vw==='C')shapes+=`<path d="${path(pisProfile(P,R))}" fill="var(--punch)" stroke="var(--base)" stroke-width="1"/>`;
- else shapes+=`<path d="${path(pp,off)}" fill="var(--punch)" stroke="var(--base)" stroke-width="1"/>`;
+ shapes+=`<path d="${path(pp,off)}" fill="var(--punch)" stroke="var(--base)" stroke-width="1"/>`;
  if(vw==='B'){
   const yy=Y(ztop)-12;
   dim=`<line x1="${X(-xl)}" y1="${yy}" x2="${X(xl)}" y2="${yy}" stroke="var(--red)" stroke-width="1.5"/><line x1="${X(-xl)}" y1="${yy-6}" x2="${X(-xl)}" y2="${yy+6}" stroke="var(--red)"/><line x1="${X(xl)}" y1="${yy-6}" x2="${X(xl)}" y2="${yy+6}" stroke="var(--red)"/><text x="${X(0)}" y="${yy-8}" text-anchor="middle" style="${lt};fill:var(--red)">S = ${f2(R.Sout)} mm</text>`;
   dim+=`<line x1="${X(hold[2])}" y1="${Y(hold[0])}" x2="${X(hold[2])}" y2="${Y(hold[1])}" stroke="#f2a900" stroke-width="3" stroke-linecap="round"/>`;
  }else if(vw==='C'){
-  for(const sg of[-1,1]){const xx=X(sg*cutEnd);dim+=`<line x1="${xx}" y1="${Y(P.d+R.pT+3)}" x2="${xx}" y2="${Y(-8)}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>`}
-  dim+=`<text x="${X(0)}" y="${Y(P.d+R.pT+3)-6}" text-anchor="middle" style="${lt};fill:var(--red)">✂ corta aquí, pegado a la orilla</text>`;
- }else dim=`<text x="${X(0)}" y="${Y(ztop+off)-10}" text-anchor="middle" style="${mt}">baja la tapadera ↓</text>`;
- const cap={C:'1 · pisa y corta',A:C?'2 · cinta cortada, antes de doblar':'antes de prensar',B:C?'3 · doblada':'después de prensar'}[vw];
+  for(const sg of[-1,1]){const xx=X(sg*cutEnd);dim+=`<line x1="${xx}" y1="${Y(8)}" x2="${xx}" y2="${Y(-8)}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><text x="${xx}" y="${Y(8)-6}" text-anchor="middle" style="${lt};fill:var(--red)">✂</text>`}
+  dim+=`<text x="${X(0)}" y="${Y(ztop+off)-10}" text-anchor="middle" style="${mt}">apoyada, sin apretar: sostiene mientras cortas</text>`;
+ }else dim=`<text x="${X(0)}" y="${Y(ztop+off)-10}" text-anchor="middle" style="${mt}">${C?'ahora sí: aprieta hasta el fondo ↓':'baja la tapadera ↓'}</text>`;
+ const cap={C:'1 · tapadera apoyada, corta las cintas',A:C?'2 · cintas cortadas, listo para apretar':'antes de prensar',B:C?'3 · doblada':'después de prensar'}[vw];
  sv.innerHTML=`${shapes}
  <path d="${lead}" fill="none" stroke="#8d939c" stroke-width="${lw}" stroke-linejoin="round"/>
  ${tapes.map(([x,z,w,h])=>`<rect x="${X(x)}" y="${Y(z+h)}" width="${w*s}" height="${h*s}" fill="#f2f2ee" stroke="#b9b4a6"/>`).join('')}
@@ -485,11 +486,11 @@ function build3(){
  const a=asm(P,R);
  three.mB.geometry.dispose();three.mB.geometry=geo(a.base);
  three.mP.geometry.dispose();three.mP.geometry=geo(a.punch);
- three.mS.geometry.dispose();three.mS.visible=!!a.pis;if(a.pis){three.mS.geometry=geo(a.pis);three.mS.position.set(-(2*R.xc+12),0,0)}
+ three.mS.visible=false;
  three.bodies.clear();
  const cg=new THREE.CylinderGeometry(P.D/2,P.D/2,P.L,16),cm=new THREE.MeshStandardMaterial({color:P.mat==='m'?0x3f7fd9:0xd8b47e});
  for(let i=0;i<P.N;i++){const m=new THREE.Mesh(cg,cm);m.rotation.z=Math.PI/2;m.position.set(0,0,R.Ly/2-R.endZ-P.D/2-P.pitch*i);three.bodies.add(m)}
- const w=a.pis?4*R.xc+12:2*(R.B?R.fw:R.bw),d=Math.max(R.Ly,w)*1.2;three.cam.position.set(d*.9,d*.5,d*.6);three.cam.lookAt(0,0,0);if(three.ctl){three.ctl.target.set(a.pis?-(R.xc+6):0,-5,0);three.ctl.update()}
+ const w=2*(R.B?R.fw:R.bw),d=Math.max(R.Ly,w)*1.2;three.cam.position.set(d*.9,d*.5,d*.6);three.cam.lookAt(0,0,0);if(three.ctl){three.ctl.target.set(0,-5,0);three.ctl.update()}
  three.rs();
 }
 function render(){if(!three)return;const t=+$('press').value,lift=(1-t)*(R.H+25);three.mP.position.y=lift;const zA=P.d/2,zB=R.B?zA:R.zf+P.d/2,k=Math.max(0,(t-0.4)/0.6);three.bodies.position.y=zA+(zB-zA)*k;three.rd.render(three.sc,three.cam)}
@@ -507,7 +508,6 @@ function pack(n){
  const p=Object.assign({},P,{N:n}),r=derive(p),pr=partsForPrint(p,r),q=SIZES.find(x=>x.id===p.preset)||SIZES[3];
  const tag=`${fmtOhm(p.ohm)}ohm-${p.mat==='m'?'metal':'carbon'}${r.B?'-yunque':r.cut?'-corte':''}-S${p.S}-N${n}`;
  const files=[{name:`${r.B?'yunque':'base'}-${tag}.stl`,data:stl(pr.base,'base')},{name:`tapadera-${tag}.stl`,data:stl(pr.punch,'tapadera')}];
- if(pr.pis)files.push({name:`pisador-${tag}.stl`,data:stl(pr.pis,'pisador')});
  files.push({name:'LEEME.txt',data:readme(p,r,q.name)});
  return{name:`molde-${tag}.zip`,data:zip(files)};
 }
