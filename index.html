@@ -155,7 +155,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <script>
 /*GEO*/
 const SIZES=[
- {id:'n14',name:'1/4 W normal (CFR-25 / MFR-25)',L:6.8,D:2.6,d:0.6,S:10.16,note:'Carbón y metal de 1/4 W normal miden lo mismo (6.3 ± 0.5 × 2.4 ± 0.2 mm, pata 0.55 mm). El molde usa el máximo, así que una misma pieza sirve para las dos.'},
+ {id:'n14',name:'1/4 W normal (CFR-25 / MFR-25)',L:6.8,D:2.6,d:0.6,S:10.16,note:'Carbón y metal de 1/4 W normal miden lo mismo (6.3 ± 0.5 × 2.4 ± 0.2 mm, pata 0.55 mm). El molde deja espacio para 6.8 × 2.6 mm, así que una misma pieza sirve para las dos.'},
  {id:'m14',name:'1/4 W mini (MFR25S)',L:3.7,D:2.1,d:0.5,S:7.62,note:'Nominal 3.4 × 1.9 mm, pata 0.45 mm. Algunas metálicas baratas vienen en este tamaño: mídelas.'},
  {id:'n12',name:'1/2 W (CFR-50 / MFR-50)',L:9.5,D:3.6,d:0.6,S:12.7,note:'Nominal 9.0 × 3.3 mm, pata 0.55 mm. Necesita S de 12.7 mm o más.'},
  {id:'cus',name:'Personalizado',L:6.5,D:2.5,d:0.55,S:10.16,note:'Escribe las medidas máximas que midas con el vernier.'}
@@ -177,7 +177,7 @@ function derive(p){
  r.Lc2=(p.L+Math.max(ext,0.2))/2;
  r.land=(r.wp-r.pc)-(r.Lc2+r.ch);
  r.cd=p.D/2-p.d/2+0.35;
- r.Lmax=p.T/2-1-r.blade-r.wp;            // pata más larga que deja el corte antes de la cinta
+ r.Lmax=p.T/2-2-r.wp;                    // pata más larga: el corte cae al menos 1-2 mm antes de la cinta
  if(r.cut){r.legV=p.leg;r.H=p.leg+0.5-p.d/2;r.xc=r.wp+p.leg-r.blade;r.held=p.leg}
  else{r.legV=p.T/2-r.wp;r.H=Math.max(4,r.legV-p.free);r.held=Math.min(r.H,r.legV)}
  r.zf=-(r.H+p.d);
@@ -349,7 +349,7 @@ const $=id=>document.getElementById(id);
 const ids=['L','D','d','S','T','tw','pitch','N','free','leg','clr'];
 const DEF={design:'A',method:'cut',val:'560',otro:220,mat:'c',preset:'n14',L:6.8,D:2.6,d:0.6,S:10.16,T:52.4,tw:6,pitch:5.08,N:50,free:1.5,leg:18,clr:0.25,rails:true,label:'',lblEdited:false};
 let st=Object.assign({},DEF),view='C';
-try{const s=JSON.parse(localStorage.getItem('moldeRes4')||'null');if(s)Object.assign(st,s)}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('moldeRes6')||'null');if(s)Object.assign(st,s)}catch(e){}
 $('preset').innerHTML=SIZES.map(q=>`<option value="${q.id}">${q.name}</option>`).join('');
 $('refT').innerHTML=REF.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]} mm</td><td class="n">${r[2]} mm</td><td class="n">${r[3]} mm</td><td class="n">${r[4]} mm</td></tr>`).join('');
 const ohm=()=>st.val==='otro'?Math.max(1,+st.otro||1):+st.val;
@@ -369,7 +369,7 @@ function fill(){
  if(!st.lblEdited)st.label=autoLabel();$('lbl').value=st.label;
  $('pnote').textContent=(SIZES.find(q=>q.id===st.preset)||SIZES[3]).note;
 }
-function save2(){try{localStorage.setItem('moldeRes4',JSON.stringify(st))}catch(e){}}
+function save2(){try{localStorage.setItem('moldeRes6',JSON.stringify(st))}catch(e){}}
 function read(){for(const k of ids){const v=parseFloat($(k).value);if(isFinite(v))st[k]=v}st.N=Math.max(2,Math.round(st.N));st.rails=$('rails').checked;st.otro=+$('otro').value||st.otro;save2()}
 const setD=d=>{st.design=d;if(d==='A'&&st.method==='cut')view='C';save2();fill();update()};
 $('dA').onclick=()=>setD('A');$('dB').onclick=()=>setD('B');
